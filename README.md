@@ -23,6 +23,6 @@ Liste von Personen (oder Objekt mit Schlüssel `personen`):
 ## Modell (Kurzfassung)
 - Mögliche Gruppen ("Slots"): je Schwerpunkt bis zu N einzelne, je erlaubtem Paar bis zu N gemischte.
 - Grösse 18–22; gemischte Gruppen: je Schwerpunkt ≥ 8 Personen; je Schwerpunkt max. 3 Gruppen (inkl. gemischter); Pflicht-Schwerpunkte: ≥ 1 Gruppe.
-- Kosten: Prio 1/2/3/keine, Strafe je gemischter Gruppe, Kunst-Minderheit je Gruppe, Belohnung je erfüllter Partnerwahl.
+- Kosten: Prio 1/2/3/keine, Strafe je gemischter Gruppe, Kunst-Minderheit je Gruppe (plus Zusatzstrafe, wenn eine Kunst-Option in einer Gruppe nur 1–2 Personen hat), Belohnung je erfüllter Partnerwahl.
 - Partner: nur gegenseitige Wahlen; Netze mit > 3 Personen werden ignoriert; ungültige werden angezeigt.
 - Ausgabe: YAML mit Parametern, Statistik, Gruppen/Mitgliedern, Hinweisen.

@@ -13,7 +13,7 @@ function h(tag, attrs = {}, ...kids) {
 }
 const NUM = ['min_groesse','max_groesse','min_pro_schwerpunkt_gemischt','max_gruppen_pro_schwerpunkt',
   'kosten_prio1','kosten_prio2','kosten_prio3','kosten_keine_prio','strafe_gemischte_gruppe',
-  'gewicht_kunst','belohnung_partner','zeitlimit_s','worker','seed'];
+  'gewicht_kunst','strafe_kunst_klein','kunst_klein_max','belohnung_partner','zeitlimit_s','worker','seed'];
 const PRIO_COL = {1:'var(--p1)',2:'var(--p2)',3:'var(--p3)',0:'var(--p0)'};
 const PRIO_TXT = {1:'1. Prio',2:'2. Prio',3:'3. Prio',0:'keine Prio'};
 
@@ -154,7 +154,7 @@ function renderResult(r) {
   $('sec-result').hidden = false;
   $('tiles').replaceChildren(
     ...[[st.gruppen, 'Gruppen'], [st.gemischte_gruppen, 'davon gemischt'], [pct(st.prio1), '1. Prio erfüllt'],
-      [pct(st.prio2), '2. Prio'], [pct(st.prio3), '3. Prio'], [st.keine_prio, 'ohne Wunschprio'],
+      [pct(st.prio2), '2. Prio'], [pct(st.prio3), '3. Prio'], [st.keine_prio, 'ohne Wunschprio'], [st.kunst_kleine_gruppen, 'Kunst-Mini-Gruppen'],
       [`${st.partnerwahlen_erfuellt}/${st.partnerwahlen_gueltig}`, 'Partnerpaare zusammen']]
       .map(([v, l]) => h('div', {class: 'tile'}, h('b', {}, v), h('span', {}, l))));
   const kn = r.kunst_optionen;

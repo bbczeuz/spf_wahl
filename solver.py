@@ -39,6 +39,8 @@ class Params:
     kosten_keine_prio: int = 100
     strafe_gemischte_gruppe: int = 100   # pro gemischter Gruppe
     gewicht_kunst: int = 2               # pro Person der Minderheit je Gruppe
+    strafe_kunst_klein: int = 25         # zusätzlich je Kunst-Option mit 1..kunst_klein_max Personen in einer Gruppe
+    kunst_klein_max: int = 2
     belohnung_partner: int = 5           # pro erfüllter gegenseitiger Partnerwahl
     # Solver
     zeitlimit_s: int = 60
@@ -58,7 +60,7 @@ class Params:
         ints = ["min_groesse", "max_groesse", "min_pro_schwerpunkt_gemischt",
                 "max_gruppen_pro_schwerpunkt", "kosten_prio1", "kosten_prio2",
                 "kosten_prio3", "kosten_keine_prio", "strafe_gemischte_gruppe",
-                "gewicht_kunst", "belohnung_partner", "zeitlimit_s", "worker", "seed"]
+                "gewicht_kunst", "strafe_kunst_klein", "kunst_klein_max", "belohnung_partner", "zeitlimit_s", "worker", "seed"]
         for k in ints:
             try:
                 setattr(self, k, int(getattr(self, k)))
@@ -360,6 +362,21 @@ def solve(people: list[Person], kunst_werte: list[str], edges: list[tuple[int, i
             model.Add(m >= nA - M * (1 - b))
             model.Add(m >= nB - M * b)
             obj.append(prm.gewicht_kunst * m)
+    # Kunst: Mini-Grüppchen (1..kunst_klein_max Personen einer Option in einer Gruppe) stark bestrafen
+    if prm.strafe_kunst_klein and prm.kunst_klein_max >= 1 and len(kunst_werte) == 2:
+        K = prm.kunst_klein_max
+        M = prm.max_groesse
+        for side_idx, grp in enumerate((A, B)):
+            for s in range(S):
+                n = sum(x[i][s] for i in grp)
+                p = model.NewBoolVar(f"kp_{side_idx}_{s}")   # n >= 1
+                q = model.NewBoolVar(f"kq_{side_idx}_{s}")   # n > K
+                small = model.NewBoolVar(f"ks_{side_idx}_{s}")
+                model.Add(n <= M * p)
+                model.Add(n <= K + M * q)
+                model.Add(n >= (K + 1) * q)
+                model.Add(small >= p - q)
+                obj.append(prm.strafe_kunst_klein * small)
 
     # Partner: Belohnung bei gleicher Gruppe
     if prm.belohnung_partner and edges:
@@ -491,6 +508,8 @@ def build_result(people, kunst_werte, edges, groups, prm: Params) -> dict:
         "partnerwahlen_gueltig": len(edges),
         "partnerwahlen_erfuellt": same,
         "personen_mit_partner": partner_total,
+        "kunst_kleine_gruppen": sum(1 for g in out_groups for v in g["kunst"].values()
+                                    if 1 <= v <= prm.kunst_klein_max) if len(kunst_werte) == 2 else 0,
         "kunst_minderheit_gesamt": sum(min(g["kunst"].values()) for g in out_groups) if len(kunst_werte) == 2 else 0,
     }
     return {"statistik": stats, "kunst_optionen": kunst_werte, "gruppen": out_groups}
