@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gruppeneinteilung</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Gruppeneinteilung</h1>
+  <span class="sub">Optimierung mit CP-SAT (serverseitig)</span>
+</header>
+
+<main>
+  <section class="card" id="sec-upload">
+    <h2><span class="step">1</span> Daten</h2>
+    <div class="drop" id="drop">
+      <input type="file" id="file" accept=".yaml,.yml,text/yaml,text/plain" hidden>
+      <p><strong>YAML-Datei hierher ziehen</strong> oder <button class="link" id="pick" type="button">Datei wählen</button></p>
+      <p class="muted small">Liste von Personen mit <code>email</code>, <code>prio1</code>–<code>prio3</code>, <code>gleichwertig</code>,
+        <code>partner1</code>, <code>partner2</code>, <code>kunst</code> (optional <code>name</code>) ·
+        <a href="/api/sample.yaml" download>Beispieldatei</a></p>
+    </div>
+    <div id="inspect" hidden></div>
+  </section>
+
+  <section class="card" id="sec-params">
+    <h2><span class="step">2</span> Parameter</h2>
+
+    <div class="grid">
+      <label>Min. Gruppengrösse <input type="number" id="min_groesse" min="1"></label>
+      <label>Max. Gruppengrösse <input type="number" id="max_groesse" min="1"></label>
+      <label title="Gilt je Schwerpunkt in einer gemischten Gruppe">Min. Personen je Schwerpunkt (gemischte Gruppe)
+        <input type="number" id="min_pro_schwerpunkt_gemischt" min="0"></label>
+      <label>Max. Gruppen pro Schwerpunkt <input type="number" id="max_gruppen_pro_schwerpunkt" min="1"></label>
+    </div>
+
+    <h3>Schwerpunkte</h3>
+    <p class="muted small">Klick auf einen Schwerpunkt schaltet <em>Pflicht</em> um (es wird garantiert mindestens eine Gruppe gebildet). ✕ entfernt ihn.</p>
+    <div class="chips" id="foci"></div>
+    <div class="row">
+      <input type="text" id="newFocus" placeholder="Neuer Schwerpunkt" maxlength="12">
+      <button type="button" id="addFocus" class="ghost">Hinzufügen</button>
+    </div>
+
+    <h3>Erlaubte Kombinationen (gemischte Gruppen)</h3>
+    <div class="chips" id="pairs"></div>
+    <div class="row">
+      <select id="pairA"></select> <span>+</span> <select id="pairB"></select>
+      <button type="button" id="addPair" class="ghost">Hinzufügen</button>
+    </div>
+
+    <details>
+      <summary>Gewichtung (Kosten, werden minimiert)</summary>
+      <div class="grid">
+        <label>Kosten 1. Priorität <input type="number" id="kosten_prio1"></label>
+        <label>Kosten 2. Priorität <input type="number" id="kosten_prio2"></label>
+        <label>Kosten 3. Priorität <input type="number" id="kosten_prio3"></label>
+        <label>Kosten keine Priorität <input type="number" id="kosten_keine_prio"></label>
+        <label>Strafe je gemischter Gruppe <input type="number" id="strafe_gemischte_gruppe"></label>
+        <label>Kunst: Strafe je Person der Minderheit <input type="number" id="gewicht_kunst"></label>
+        <label>Belohnung je erfüllter Partnerwahl <input type="number" id="belohnung_partner"></label>
+      </div>
+      <p class="muted small">Bei gesetztem Flag <code>gleichwertig</code> kostet die 2. Priorität gleich viel wie die 1. Priorität.
+        Partner- und Kunst-Gewichte sollten klein gegenüber den Prioritätskosten bleiben, damit sie vor allem zwischen gleichwertigen Lösungen entscheiden.</p>
+    </details>
+    <details>
+      <summary>Solver</summary>
+      <div class="grid">
+        <label>Zeitlimit (Sekunden) <input type="number" id="zeitlimit_s" min="1" max="3600"></label>
+        <label>Worker (Threads) <input type="number" id="worker" min="1" max="16"></label>
+        <label>Zufalls-Seed <input type="number" id="seed"></label>
+      </div>
+    </details>
+
+    <div class="actions">
+      <button id="solve" class="primary" disabled>Berechnen</button>
+      <button id="stop" class="danger" hidden>Abbrechen &amp; beste Lösung nehmen</button>
+      <button id="reset" class="ghost" type="button">Standardwerte</button>
+    </div>
+    <div id="run" hidden>
+      <div class="bar"><div id="runbar"></div></div>
+      <div class="muted small" id="runtext"></div>
+      <svg id="spark" viewBox="0 0 300 50" preserveAspectRatio="none"></svg>
+    </div>
+    <div id="msg" class="notice" hidden></div>
+  </section>
+
+  <section class="card" id="sec-result" hidden>
+    <h2><span class="step">3</span> Ergebnis</h2>
+    <div class="actions">
+      <a id="dl" class="btn primary" href="#">Ergebnis als YAML herunterladen</a>
+      <input type="search" id="search" placeholder="Person suchen (E-Mail/Name)…">
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div id="legend" class="legend"></div>
+    <div class="groups" id="groups"></div>
+  </section>
+</main>
+<footer class="muted small">Berechnung läuft auf dem Server; hochgeladene Daten werden nur im Arbeitsspeicher gehalten.</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
