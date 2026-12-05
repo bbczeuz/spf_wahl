@@ -40,9 +40,11 @@ class Params:
     strafe_gemischte_gruppe: int = 100   # pro gemischter Gruppe
     gewicht_kunst: int = 2               # pro Person der Minderheit je Gruppe
     belohnung_partner: int = 5           # pro erfüllter gegenseitiger Partnerwahl
+    durchschnitt_groesse: int = 20       # Ziel für die durchschnittliche Gruppengrösse
+    gewicht_durchschnitt: int = 5        # Strafe je Person Abweichung von (Ziel × Anzahl Gruppen) zur Gesamtzahl
     # Solver
     zeitlimit_s: int = 60
-    worker: int = 4
+    worker: int = 8
     seed: int = 1
 
     @staticmethod
@@ -58,7 +60,7 @@ class Params:
         ints = ["min_groesse", "max_groesse", "min_pro_schwerpunkt_gemischt",
                 "max_gruppen_pro_schwerpunkt", "kosten_prio1", "kosten_prio2",
                 "kosten_prio3", "kosten_keine_prio", "strafe_gemischte_gruppe",
-                "gewicht_kunst", "belohnung_partner", "zeitlimit_s", "worker", "seed"]
+                "gewicht_kunst", "belohnung_partner", "durchschnitt_groesse", "gewicht_durchschnitt", "zeitlimit_s", "worker", "seed"]
         for k in ints:
             try:
                 setattr(self, k, int(getattr(self, k)))
@@ -72,7 +74,7 @@ class Params:
             # gemischte Gruppen sind dann unmöglich – kein Fehler, aber sinnlos
             pass
         self.zeitlimit_s = max(1, min(self.zeitlimit_s, 3600))
-        self.worker = max(1, min(self.worker, 16))
+        self.worker = max(1, min(self.worker, 250))
         self.schwerpunkte = _uniq([str(s).strip() for s in self.schwerpunkte if str(s).strip()])
         self.pflicht_schwerpunkte = [s for s in _uniq(map(str, self.pflicht_schwerpunkte))
                                      if s in self.schwerpunkte]
@@ -337,6 +339,14 @@ def solve(people: list[Person], kunst_werte: list[str], edges: list[tuple[int, i
         if slots[s]["foci"] == slots[s + 1]["foci"]:
             model.Add(active[s] >= active[s + 1])
             model.Add(slots[s]["size"] >= slots[s + 1]["size"])
+
+    # Durchschnittliche Gruppengrösse: |N - Ziel × Anzahl Gruppen| bestrafen
+    if prm.gewicht_durchschnitt and prm.durchschnitt_groesse > 0:
+        dev = model.NewIntVar(0, N + prm.durchschnitt_groesse * max(S, 1), "dev_avg")
+        diff = N - prm.durchschnitt_groesse * sum(active)
+        model.Add(dev >= diff)
+        model.Add(dev >= -diff)
+        obj.append(prm.gewicht_durchschnitt * dev)
 
     # Gruppen je Schwerpunkt
     for f in foci:

@@ -34,6 +34,7 @@
       <label title="Gilt je Schwerpunkt in einer gemischten Gruppe">Min. Personen je Schwerpunkt (gemischte Gruppe)
         <input type="number" id="min_pro_schwerpunkt_gemischt" min="0"></label>
       <label>Max. Gruppen pro Schwerpunkt <input type="number" id="max_gruppen_pro_schwerpunkt" min="1"></label>
+      <label title="Abweichung des Durchschnitts (Personen / Gruppen) von diesem Wert wird bestraft">Durchschnittliche Gruppengrösse <input type="number" id="durchschnitt_groesse" min="1"></label>
     </div>
 
     <h3>Schwerpunkte</h3>
@@ -60,6 +61,7 @@
         <label>Kosten keine Priorität <input type="number" id="kosten_keine_prio"></label>
         <label>Strafe je gemischter Gruppe <input type="number" id="strafe_gemischte_gruppe"></label>
         <label>Kunst: Strafe je Person der Minderheit <input type="number" id="gewicht_kunst"></label>
+        <label>Strafe Abweichung Durchschnittsgrösse (je Person) <input type="number" id="gewicht_durchschnitt" min="0"></label>
         <label>Belohnung je erfüllter Partnerwahl <input type="number" id="belohnung_partner"></label>
       </div>
       <p class="muted small">Bei gesetztem Flag <code>gleichwertig</code> kostet die 2. Priorität gleich viel wie die 1. Priorität.
@@ -69,7 +71,7 @@
       <summary>Solver</summary>
       <div class="grid">
         <label>Zeitlimit (Sekunden) <input type="number" id="zeitlimit_s" min="1" max="3600"></label>
-        <label>Worker (Threads) <input type="number" id="worker" min="1" max="16"></label>
+        <label>Worker (Threads) <input type="number" id="worker" min="1" max="250"></label>
         <label>Zufalls-Seed <input type="number" id="seed"></label>
       </div>
     </details>

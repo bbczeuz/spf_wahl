@@ -23,6 +23,8 @@ Liste von Personen (oder Objekt mit Schlüssel `personen`):
 ## Modell (Kurzfassung)
 - Mögliche Gruppen ("Slots"): je Schwerpunkt bis zu N einzelne, je erlaubtem Paar bis zu N gemischte.
 - Grösse 18–22; gemischte Gruppen: je Schwerpunkt ≥ 8 Personen; je Schwerpunkt max. 3 Gruppen (inkl. gemischter); Pflicht-Schwerpunkte: ≥ 1 Gruppe.
+- Durchschnittliche Gruppengrösse (Standard 20): Abweichung von Personen/Gruppen zum Ziel wird bestraft (steuert v.a. die Gruppenanzahl).
+- Solver: 1–250 Threads, Standard 8.
 - Kosten: Prio 1/2/3/keine, Strafe je gemischter Gruppe, Kunst-Minderheit je Gruppe, Belohnung je erfüllter Partnerwahl.
 - Partner: nur gegenseitige Wahlen; Netze mit > 3 Personen werden ignoriert; ungültige werden angezeigt.
 - Ausgabe: YAML mit Parametern, Statistik, Gruppen/Mitgliedern, Hinweisen.
