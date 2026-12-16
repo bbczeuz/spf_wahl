@@ -1,7 +1,6 @@
 """Webserver für die Gruppeneinteilung.  Start: uvicorn app:app --host 0.0.0.0 --port 8000"""
 from __future__ import annotations
 
-import os
 import threading
 import time
 import uuid
@@ -65,8 +64,7 @@ def _parse(req: Req):
 @app.get("/api/defaults")
 def defaults():
     d = asdict(S.Params())
-    d["worker"] = max(1, min(8, os.cpu_count() or 4))
-    return d
+        return d
 
 
 @app.post("/api/inspect")

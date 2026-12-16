@@ -42,9 +42,11 @@ class Params:
     strafe_kunst_klein: int = 25         # zusätzlich je Kunst-Option mit 1..kunst_klein_max Personen in einer Gruppe
     kunst_klein_max: int = 2
     belohnung_partner: int = 5           # pro erfüllter gegenseitiger Partnerwahl
+    durchschnitt_groesse: int = 20       # Ziel für die durchschnittliche Gruppengrösse
+    gewicht_durchschnitt: int = 5        # Strafe je Person Abweichung von (Ziel × Anzahl Gruppen) zur Gesamtzahl
     # Solver
     zeitlimit_s: int = 60
-    worker: int = 4
+    worker: int = 8
     seed: int = 1
 
     @staticmethod
@@ -60,7 +62,8 @@ class Params:
         ints = ["min_groesse", "max_groesse", "min_pro_schwerpunkt_gemischt",
                 "max_gruppen_pro_schwerpunkt", "kosten_prio1", "kosten_prio2",
                 "kosten_prio3", "kosten_keine_prio", "strafe_gemischte_gruppe",
-                "gewicht_kunst", "strafe_kunst_klein", "kunst_klein_max", "belohnung_partner", "zeitlimit_s", "worker", "seed"]
+                "gewicht_kunst", "strafe_kunst_klein", "kunst_klein_max", "belohnung_partner", "durchschnitt_groesse",
+                "gewicht_durchschnitt", "zeitlimit_s", "worker", "seed"]
         for k in ints:
             try:
                 setattr(self, k, int(getattr(self, k)))
@@ -74,7 +77,7 @@ class Params:
             # gemischte Gruppen sind dann unmöglich – kein Fehler, aber sinnlos
             pass
         self.zeitlimit_s = max(1, min(self.zeitlimit_s, 3600))
-        self.worker = max(1, min(self.worker, 16))
+        self.worker = max(1, min(self.worker, 250))
         self.schwerpunkte = _uniq([str(s).strip() for s in self.schwerpunkte if str(s).strip()])
         self.pflicht_schwerpunkte = [s for s in _uniq(map(str, self.pflicht_schwerpunkte))
                                      if s in self.schwerpunkte]
@@ -340,6 +343,14 @@ def solve(people: list[Person], kunst_werte: list[str], edges: list[tuple[int, i
             model.Add(active[s] >= active[s + 1])
             model.Add(slots[s]["size"] >= slots[s + 1]["size"])
 
+    # Durchschnittliche Gruppengrösse: |N - Ziel × Anzahl Gruppen| bestrafen
+    if prm.gewicht_durchschnitt and prm.durchschnitt_groesse > 0:
+        dev = model.NewIntVar(0, N + prm.durchschnitt_groesse * max(S, 1), "dev_avg")
+        diff = N - prm.durchschnitt_groesse * sum(active)
+        model.Add(dev >= diff)
+        model.Add(dev >= -diff)
+        obj.append(prm.gewicht_durchschnitt * dev)
+
     # Gruppen je Schwerpunkt
     for f in foci:
         idx = [s for s, sl in enumerate(slots) if f in sl["foci"]]
@@ -349,34 +360,48 @@ def solve(people: list[Person], kunst_werte: list[str], edges: list[tuple[int, i
         if f in prm.pflicht_schwerpunkte:
             model.Add(sum(active[s] for s in idx) >= 1)
 
-    # Kunst: möglichst homogene Gruppen (Minderheit minimieren)
+    # Kunst: möglichst homogene Gruppen (Minderheit minimieren) – aber nur für Gruppen,
+    # deren Schwerpunkt in mindestens zwei aktiven Gruppen vorkommt.
     if prm.gewicht_kunst and len(kunst_werte) == 2:
         A = [i for i, p in enumerate(people) if p.kunst == kunst_werte[0]]
         B = [i for i, p in enumerate(people) if p.kunst == kunst_werte[1]]
         M = prm.max_groesse
-        for s in range(S):
+        multi: dict[str, cp_model.IntVar] = {}
+        for f in foci:
+            idx = [s for s, sl in enumerate(slots) if f in sl["foci"]]
+            if len(idx) >= 2:
+                v = model.NewBoolVar(f"multi_{f}")
+                # v = 1 erzwungen, sobald >= 2 Gruppen mit f aktiv sind
+                model.Add(sum(active[s] for s in idx) <= 1 + len(idx) * v)
+                multi[f] = v
+        for s, sl in enumerate(slots):
+            fs = [multi[f] for f in sl["foci"] if f in multi]
+            if not fs:
+                continue
             nA = sum(x[i][s] for i in A)
             nB = sum(x[i][s] for i in B)
             m = model.NewIntVar(0, M, f"min_{s}")
+            c = model.NewIntVar(0, M, f"kc_{s}")
             b = model.NewBoolVar(f"b_{s}")
+            gm = model.NewBoolVar(f"gm_{s}")
+            for v in fs:
+                model.AddImplication(v, gm)
             model.Add(m >= nA - M * (1 - b))
             model.Add(m >= nB - M * b)
-            obj.append(prm.gewicht_kunst * m)
-    # Kunst: Mini-Grüppchen (1..kunst_klein_max Personen einer Option in einer Gruppe) stark bestrafen
-    if prm.strafe_kunst_klein and prm.kunst_klein_max >= 1 and len(kunst_werte) == 2:
-        K = prm.kunst_klein_max
-        M = prm.max_groesse
-        for side_idx, grp in enumerate((A, B)):
-            for s in range(S):
-                n = sum(x[i][s] for i in grp)
-                p = model.NewBoolVar(f"kp_{side_idx}_{s}")   # n >= 1
-                q = model.NewBoolVar(f"kq_{side_idx}_{s}")   # n > K
-                small = model.NewBoolVar(f"ks_{side_idx}_{s}")
-                model.Add(n <= M * p)
-                model.Add(n <= K + M * q)
-                model.Add(n >= (K + 1) * q)
-                model.Add(small >= p - q)
-                obj.append(prm.strafe_kunst_klein * small)
+            model.Add(c >= m - M * (1 - gm))
+            obj.append(prm.gewicht_kunst * c)
+            # Mini-Gruppen (1..kunst_klein_max Personen einer Option) zusätzlich bestrafen
+            if prm.strafe_kunst_klein and prm.kunst_klein_max >= 1:
+                K = prm.kunst_klein_max
+                for side_idx, n in enumerate((nA, nB)):
+                    p = model.NewBoolVar(f"kp_{side_idx}_{s}")   # n >= 1
+                    q = model.NewBoolVar(f"kq_{side_idx}_{s}")   # n > K
+                    small = model.NewBoolVar(f"ks_{side_idx}_{s}")
+                    model.Add(n <= M * p)
+                    model.Add(n <= K + M * q)
+                    model.Add(n >= (K + 1) * q)
+                    model.Add(small >= p - q - (1 - gm))
+                    obj.append(prm.strafe_kunst_klein * small)
 
     # Partner: Belohnung bei gleicher Gruppe
     if prm.belohnung_partner and edges:
@@ -462,6 +487,10 @@ def build_result(people, kunst_werte, edges, groups, prm: Params) -> dict:
         for i, _ in g["members"]:
             gid_of[i] = n
     idx_of = {p.email: p.idx for p in people}
+    foc_count: dict[str, int] = {}
+    for g in groups:
+        for f in g["foci"]:
+            foc_count[f] = foc_count.get(f, 0) + 1
     counters: dict[str, int] = {}
     out_groups = []
     for g in groups:
@@ -489,6 +518,7 @@ def build_result(people, kunst_werte, edges, groups, prm: Params) -> dict:
             "anzahl": len(mem),
             "anzahl_pro_schwerpunkt": counts,
             "kunst": kc,
+            "kunst_relevant": any(foc_count[f] >= 2 for f in g["foci"]),
             "mitglieder": mem,
         })
 
@@ -508,9 +538,9 @@ def build_result(people, kunst_werte, edges, groups, prm: Params) -> dict:
         "partnerwahlen_gueltig": len(edges),
         "partnerwahlen_erfuellt": same,
         "personen_mit_partner": partner_total,
-        "kunst_kleine_gruppen": sum(1 for g in out_groups for v in g["kunst"].values()
+        "kunst_kleine_gruppen": sum(1 for g in out_groups if g["kunst_relevant"] for v in g["kunst"].values()
                                     if 1 <= v <= prm.kunst_klein_max) if len(kunst_werte) == 2 else 0,
-        "kunst_minderheit_gesamt": sum(min(g["kunst"].values()) for g in out_groups) if len(kunst_werte) == 2 else 0,
+        "kunst_minderheit_gesamt": sum(min(g["kunst"].values()) for g in out_groups if g["kunst_relevant"]) if len(kunst_werte) == 2 else 0,
     }
     return {"statistik": stats, "kunst_optionen": kunst_werte, "gruppen": out_groups}
 
@@ -525,6 +555,7 @@ def to_yaml(result: dict, issues: list[dict], prm: Params) -> str:
                 "anzahl": g["anzahl"],
                 "anzahl_pro_schwerpunkt": g["anzahl_pro_schwerpunkt"],
                 "kunst": g["kunst"],
+                "kunst_relevant": g["kunst_relevant"],
                 "mitglieder": [
                     {k: m[k] for k in ("email", "name", "zugeteilter_schwerpunkt",
                                        "erfuellte_prio", "kunst", "partner_in_gruppe")}

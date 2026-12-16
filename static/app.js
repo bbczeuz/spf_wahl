@@ -13,7 +13,7 @@ function h(tag, attrs = {}, ...kids) {
 }
 const NUM = ['min_groesse','max_groesse','min_pro_schwerpunkt_gemischt','max_gruppen_pro_schwerpunkt',
   'kosten_prio1','kosten_prio2','kosten_prio3','kosten_keine_prio','strafe_gemischte_gruppe',
-  'gewicht_kunst','strafe_kunst_klein','kunst_klein_max','belohnung_partner','zeitlimit_s','worker','seed'];
+  'gewicht_kunst','strafe_kunst_klein','kunst_klein_max','belohnung_partner','durchschnitt_groesse','gewicht_durchschnitt','zeitlimit_s','worker','seed'];
 const PRIO_COL = {1:'var(--p1)',2:'var(--p2)',3:'var(--p3)',0:'var(--p0)'};
 const PRIO_TXT = {1:'1. Prio',2:'2. Prio',3:'3. Prio',0:'keine Prio'};
 
@@ -174,7 +174,7 @@ function renderResult(r) {
       h('div', {class: 'ghead'}, h('h4', {}, g.name), h('span', {class: 'muted'}, g.anzahl + ' Personen')),
       h('div', {}, g.schwerpunkte.map(f => h('span', {style: 'margin-right:.6rem'}, badge(f), ' ' + g.anzahl_pro_schwerpunkt[f]))),
       h('div', {}, stack(pc), h('div', {class: 'lbl'}, h('span', {}, 'Prioritätserfüllung'), h('span', {}, pc.map(p => p.n).join(' / ')))),
-      kn.length === 2 ? h('div', {}, stack([{n: g.kunst[kn[0]], c: 'var(--ka)', t: kn[0]}, {n: g.kunst[kn[1]], c: 'var(--kb)', t: kn[1]}]),
+      kn.length === 2 && g.kunst_relevant ? h('div', {}, stack([{n: g.kunst[kn[0]], c: 'var(--ka)', t: kn[0]}, {n: g.kunst[kn[1]], c: 'var(--kb)', t: kn[1]}]),
         h('div', {class: 'lbl'}, h('span', {}, 'Kunst'), h('span', {}, `${g.kunst[kn[0]]} / ${g.kunst[kn[1]]}`))) : null,
       h('details', {}, h('summary', {}, 'Mitglieder'), h('ul', {class: 'members'}, members))));
   });
