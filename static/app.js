@@ -174,7 +174,7 @@ function renderResult(r) {
       h('div', {class: 'ghead'}, h('h4', {}, g.name), h('span', {class: 'muted'}, g.anzahl + ' Personen')),
       h('div', {}, g.schwerpunkte.map(f => h('span', {style: 'margin-right:.6rem'}, badge(f), ' ' + g.anzahl_pro_schwerpunkt[f]))),
       h('div', {}, stack(pc), h('div', {class: 'lbl'}, h('span', {}, 'Prioritätserfüllung'), h('span', {}, pc.map(p => p.n).join(' / ')))),
-      kn.length === 2 ? h('div', {}, stack([{n: g.kunst[kn[0]], c: 'var(--ka)', t: kn[0]}, {n: g.kunst[kn[1]], c: 'var(--kb)', t: kn[1]}]),
+      kn.length === 2 && g.kunst_relevant ? h('div', {}, stack([{n: g.kunst[kn[0]], c: 'var(--ka)', t: kn[0]}, {n: g.kunst[kn[1]], c: 'var(--kb)', t: kn[1]}]),
         h('div', {class: 'lbl'}, h('span', {}, 'Kunst'), h('span', {}, `${g.kunst[kn[0]]} / ${g.kunst[kn[1]]}`))) : null,
       h('details', {}, h('summary', {}, 'Mitglieder'), h('ul', {class: 'members'}, members))));
   });

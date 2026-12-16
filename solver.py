@@ -357,19 +357,36 @@ def solve(people: list[Person], kunst_werte: list[str], edges: list[tuple[int, i
         if f in prm.pflicht_schwerpunkte:
             model.Add(sum(active[s] for s in idx) >= 1)
 
-    # Kunst: möglichst homogene Gruppen (Minderheit minimieren)
+    # Kunst: möglichst homogene Gruppen (Minderheit minimieren) – aber nur für Gruppen,
+    # deren Schwerpunkt in mindestens zwei aktiven Gruppen vorkommt.
     if prm.gewicht_kunst and len(kunst_werte) == 2:
         A = [i for i, p in enumerate(people) if p.kunst == kunst_werte[0]]
         B = [i for i, p in enumerate(people) if p.kunst == kunst_werte[1]]
         M = prm.max_groesse
-        for s in range(S):
+        multi: dict[str, cp_model.IntVar] = {}
+        for f in foci:
+            idx = [s for s, sl in enumerate(slots) if f in sl["foci"]]
+            if len(idx) >= 2:
+                v = model.NewBoolVar(f"multi_{f}")
+                # v = 1 erzwungen, sobald >= 2 Gruppen mit f aktiv sind
+                model.Add(sum(active[s] for s in idx) <= 1 + len(idx) * v)
+                multi[f] = v
+        for s, sl in enumerate(slots):
+            fs = [multi[f] for f in sl["foci"] if f in multi]
+            if not fs:
+                continue
             nA = sum(x[i][s] for i in A)
             nB = sum(x[i][s] for i in B)
             m = model.NewIntVar(0, M, f"min_{s}")
+            c = model.NewIntVar(0, M, f"kc_{s}")
             b = model.NewBoolVar(f"b_{s}")
+            gm = model.NewBoolVar(f"gm_{s}")
+            for v in fs:
+                model.AddImplication(v, gm)
             model.Add(m >= nA - M * (1 - b))
             model.Add(m >= nB - M * b)
-            obj.append(prm.gewicht_kunst * m)
+            model.Add(c >= m - M * (1 - gm))
+            obj.append(prm.gewicht_kunst * c)
 
     # Partner: Belohnung bei gleicher Gruppe
     if prm.belohnung_partner and edges:
@@ -455,6 +472,10 @@ def build_result(people, kunst_werte, edges, groups, prm: Params) -> dict:
         for i, _ in g["members"]:
             gid_of[i] = n
     idx_of = {p.email: p.idx for p in people}
+    foc_count: dict[str, int] = {}
+    for g in groups:
+        for f in g["foci"]:
+            foc_count[f] = foc_count.get(f, 0) + 1
     counters: dict[str, int] = {}
     out_groups = []
     for g in groups:
@@ -482,6 +503,7 @@ def build_result(people, kunst_werte, edges, groups, prm: Params) -> dict:
             "anzahl": len(mem),
             "anzahl_pro_schwerpunkt": counts,
             "kunst": kc,
+            "kunst_relevant": any(foc_count[f] >= 2 for f in g["foci"]),
             "mitglieder": mem,
         })
 
@@ -501,7 +523,7 @@ def build_result(people, kunst_werte, edges, groups, prm: Params) -> dict:
         "partnerwahlen_gueltig": len(edges),
         "partnerwahlen_erfuellt": same,
         "personen_mit_partner": partner_total,
-        "kunst_minderheit_gesamt": sum(min(g["kunst"].values()) for g in out_groups) if len(kunst_werte) == 2 else 0,
+        "kunst_minderheit_gesamt": sum(min(g["kunst"].values()) for g in out_groups if g["kunst_relevant"]) if len(kunst_werte) == 2 else 0,
     }
     return {"statistik": stats, "kunst_optionen": kunst_werte, "gruppen": out_groups}
 
@@ -516,6 +538,7 @@ def to_yaml(result: dict, issues: list[dict], prm: Params) -> str:
                 "anzahl": g["anzahl"],
                 "anzahl_pro_schwerpunkt": g["anzahl_pro_schwerpunkt"],
                 "kunst": g["kunst"],
+                "kunst_relevant": g["kunst_relevant"],
                 "mitglieder": [
                     {k: m[k] for k in ("email", "name", "zugeteilter_schwerpunkt",
                                        "erfuellte_prio", "kunst", "partner_in_gruppe")}
